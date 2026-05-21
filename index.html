@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crusher Diagnostic — Verta Bioenergy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:#080b10;--bg2:#0d1117;--surface:#111620;--surface2:#181e2c;--surface3:#1f2738;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#dde2ee;--text2:#8e95b0;--text3:#555e78;
+  --accent:#3b82f6;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--critical:#a855f7;
+  --mono:'JetBrains Mono','Fira Code',monospace;--display:'Syne',sans-serif;
+  --r:8px;--r-lg:12px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--mono);background:var(--bg);color:var(--text);min-height:100vh;font-size:12.5px;line-height:1.5;overflow-x:hidden;}
+
+/* HEADER */
+.hdr{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;backdrop-filter:blur(12px);}
+.hdr::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.012) 2px,rgba(255,255,255,0.012) 4px);pointer-events:none;}
+.hdr-brand{display:flex;align-items:center;gap:14px;}
+.hdr-icon{font-size:20px;opacity:.85;}
+.hdr-name{font-family:var(--display);font-size:14px;font-weight:700;letter-spacing:.04em;}
+.hdr-sub{font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-top:1px;}
+.hdr-right{display:flex;align-items:center;gap:12px;}
+.status-pill{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:5px 14px;border-radius:20px;transition:all .3s;}
+.pill-idle{background:rgba(255,255,255,.05);color:var(--text3);border:1px solid var(--border);}
+.pill-green{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3);box-shadow:0 0 12px rgba(34,197,94,.15);}
+.pill-amber{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3);}
+.pill-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3);box-shadow:0 0 12px rgba(239,68,68,.15);}
+.pill-critical{background:rgba(168,85,247,.2);color:var(--critical);border:1px solid rgba(168,85,247,.5);box-shadow:0 0 16px rgba(168,85,247,.25);animation:critPulse 1.5s ease-in-out infinite;}
+@keyframes critPulse{0%,100%{box-shadow:0 0 12px rgba(168,85,247,.2)}50%{box-shadow:0 0 24px rgba(168,85,247,.5)}}
+.icon-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text2);cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s;}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* LAYOUT */
+.shell{max-width:1100px;margin:0 auto;padding:20px 20px 80px;}
+.main-grid{display:grid;grid-template-columns:420px 1fr;gap:16px;align-items:start;}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);}
+.card-title{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text2);}
+.card-body{padding:16px;}
+
+/* INPUTS */
+.iso-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.iso-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text3);}
+.iso-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.sec-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text2);margin:14px 0 8px;display:flex;align-items:center;gap:6px;}
+.sec-label::before{content:'';display:inline-block;width:3px;height:12px;background:var(--accent);border-radius:2px;}
+.vib-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.vib-grid-4{grid-template-columns:repeat(4,1fr);}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:9px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;}
+.field input,.field select,.field textarea{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-family:var(--mono);font-size:12.5px;padding:7px 10px;outline:none;width:100%;transition:border-color .2s,background .2s;}
+.field input:focus{border-color:var(--accent);background:var(--surface3);}
+.field input.val-green{border-color:rgba(34,197,94,.35);}
+.field input.val-amber{border-color:rgba(245,158,11,.35);}
+.field input.val-red{border-color:rgba(239,68,68,.4);}
+.field input.val-crit{border-color:rgba(168,85,247,.5);}
+.field input[type=number]::-webkit-inner-spin-button{opacity:.3;}
+.divider{border:none;border-top:1px solid var(--border);margin:14px 0;}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+
+/* ANALYSE BUTTON */
+.analyse-btn{width:100%;margin-top:14px;padding:13px 24px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.06em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .2s,transform .1s,box-shadow .2s;box-shadow:0 4px 16px rgba(59,130,246,.25);}
+.analyse-btn:hover:not(:disabled){background:#4f92ff;box-shadow:0 6px 24px rgba(59,130,246,.4);}
+.analyse-btn:active:not(:disabled){transform:translateY(1px);}
+.analyse-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
+
+/* BLADE SECTION */
+.blade-toggle{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:12px 16px;user-select:none;}
+.blade-toggle:hover{background:var(--surface2);}
+.chevron{font-size:10px;color:var(--text3);transition:transform .25s;}
+.chevron.open{transform:rotate(180deg);}
+.blade-body{padding:0 16px 16px;display:none;}
+.blade-body.open{display:block;}
+.blade-table{width:100%;border-collapse:collapse;font-size:11px;}
+.blade-table th{font-size:9px;color:var(--text3);font-weight:500;letter-spacing:.08em;text-transform:uppercase;padding:4px 6px;border-bottom:1px solid var(--border);text-align:center;}
+.blade-table td{padding:2px 4px;}
+.blade-table .row-num{font-size:9px;color:var(--text3);text-align:center;width:24px;}
+.blade-inp{width:100%;background:var(--surface3);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:11px;padding:3px 5px;text-align:center;outline:none;}
+.blade-inp:focus{border-color:var(--accent);}
+.diff-cell{text-align:center;font-weight:500;font-size:11px;padding:0 4px;}
+.diff-good{color:var(--green);}
+.diff-warn{color:var(--amber);}
+.diff-bad{color:var(--red);}
+.blade-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;}
+.bstat{background:var(--surface3);border-radius:6px;padding:8px;text-align:center;}
+.bstat-val{font-size:14px;font-weight:700;}
+.bstat-lbl{font-size:9px;color:var(--text3);margin-top:2px;letter-spacing:.06em;}
+
+/* RESULT PANEL */
+.result-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;gap:10px;color:var(--text3);}
+.result-empty-icon{font-size:36px;opacity:.3;}
+.result-empty-txt{font-size:12px;}
+.sev-banner{border-radius:var(--r-lg) var(--r-lg) 0 0;padding:16px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.sev-banner.green{background:rgba(34,197,94,.1);border-bottom:1px solid rgba(34,197,94,.25);}
+.sev-banner.amber{background:rgba(245,158,11,.1);border-bottom:1px solid rgba(245,158,11,.3);}
+.sev-banner.red{background:rgba(239,68,68,.1);border-bottom:1px solid rgba(239,68,68,.3);}
+.sev-banner.critical{background:rgba(168,85,247,.12);border-bottom:1px solid rgba(168,85,247,.4);}
+.sev-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;}
+.sev-label.green{color:var(--green);}
+.sev-label.amber{color:var(--amber);}
+.sev-label.red{color:var(--red);}
+.sev-label.critical{color:var(--critical);}
+.sev-fault{font-family:var(--display);font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.sev-reason{font-size:11px;color:var(--text2);line-height:1.5;}
+.conf-badge{font-size:10px;padding:3px 9px;border-radius:4px;background:rgba(255,255,255,.07);color:var(--text2);white-space:nowrap;flex-shrink:0;}
+.stop-banner{background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.4);border-radius:var(--r);padding:12px 16px;margin:14px 16px;display:flex;align-items:flex-start;gap:10px;}
+.stop-icon{font-size:20px;flex-shrink:0;}
+.stop-txt b{font-size:12px;font-weight:700;color:#c084fc;display:block;margin-bottom:3px;}
+.stop-txt span{font-size:11px;color:#c084fc;opacity:.85;line-height:1.5;}
+.result-body{padding:14px 16px;display:flex;flex-direction:column;gap:14px;}
+.readings-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.reading-row{display:flex;justify-content:space-between;padding:5px 8px;border-radius:4px;}
+.reading-row:nth-child(odd){background:var(--surface2);}
+.reading-key{font-size:11px;color:var(--text2);}
+.reading-val{font-size:11px;font-weight:700;}
+.rv-green{color:var(--green);}
+.rv-amber{color:var(--amber);}
+.rv-red{color:var(--red);}
+.rv-crit{color:var(--critical);}
+.pattern-box{background:var(--surface2);border-radius:var(--r);padding:10px 12px;border-left:3px solid var(--accent);}
+.plbl{font-size:9px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;}
+.pval{font-size:11px;color:var(--accent);line-height:1.5;}
+.factors-list{display:flex;flex-direction:column;gap:6px;}
+.factor{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text);line-height:1.5;}
+.fdot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.sec-hdr{font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:6px;}
+.sec-hdr.imm{color:rgba(239,68,68,.8);}
+.sec-hdr.sch{color:rgba(245,158,11,.8);}
+.actions-list{display:flex;flex-direction:column;gap:5px;}
+.action{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border-radius:var(--r);font-size:11px;line-height:1.5;}
+.action.imm{background:rgba(239,68,68,.08);border-left:2px solid var(--red);}
+.action.sch{background:rgba(245,158,11,.08);border-left:2px solid var(--amber);}
+.action-n{font-size:9px;font-weight:700;color:var(--text3);flex-shrink:0;margin-top:1px;width:14px;}
+.dom-axis{background:var(--surface2);border-radius:var(--r);padding:9px 12px;font-size:11px;color:var(--text2);line-height:1.5;}
+.dom-axis b{color:var(--accent);}
+.blade-assess{background:var(--surface2);border-radius:var(--r);padding:10px 12px;}
+.blade-assess-lbl{font-size:9px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px;}
+.blade-assess-txt{font-size:11px;color:var(--text2);line-height:1.6;}
+
+/* CRITICAL ALERT BAR */
+.crit-alert-bar{position:fixed;top:56px;left:0;right:0;z-index:200;background:rgba(168,85,247,.95);backdrop-filter:blur(8px);padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid rgba(168,85,247,.6);transform:translateY(-100%);transition:transform .35s ease;}
+.crit-alert-bar.show{transform:translateY(0);}
+.crit-alert-txt{font-size:12px;color:#fff;font-weight:600;}
+.crit-alert-btns{display:flex;gap:8px;flex-shrink:0;}
+.crit-btn{padding:5px 14px;border-radius:6px;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;border:none;transition:opacity .2s;}
+.crit-btn-email{background:#fff;color:#7c3aed;}
+.crit-btn-dismiss{background:rgba(255,255,255,.15);color:#fff;}
+.crit-btn:hover{opacity:.85;}
+
+/* HISTORY */
+.history-section{margin-top:20px;}
+.trend-wrap{height:110px;position:relative;padding:0 4px;}
+.hist-list{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow-y:auto;}
+.hist-item{display:grid;grid-template-columns:80px 1fr auto auto;align-items:center;gap:12px;padding:9px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;transition:border-color .15s;}
+.hist-item:hover{border-color:var(--border2);}
+.hist-ts{font-size:10px;color:var(--text3);}
+.hist-fault{font-size:11px;}
+.hist-note{font-size:10px;color:var(--text3);}
+.hist-vals{font-size:10px;color:var(--text3);white-space:nowrap;}
+.hist-pill{font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:4px;white-space:nowrap;}
+.ghost-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text3);font-family:var(--mono);font-size:11px;padding:5px 12px;cursor:pointer;transition:all .2s;}
+.ghost-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* SETTINGS */
+.settings-overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s;}
+.settings-overlay.show{opacity:1;pointer-events:all;}
+.settings-panel{position:fixed;top:0;right:0;bottom:0;z-index:301;width:360px;background:var(--surface);border-left:1px solid var(--border2);transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column;overflow-y:auto;}
+.settings-panel.show{transform:translateX(0);}
+.settings-hdr{padding:18px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.settings-title{font-family:var(--display);font-size:16px;font-weight:700;}
+.settings-body{padding:20px;display:flex;flex-direction:column;gap:20px;}
+.settings-group-title{font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;}
+.settings-note{font-size:10px;color:var(--text3);line-height:1.6;margin-top:6px;}
+.save-btn{width:100%;padding:11px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer;margin-top:4px;transition:background .2s;}
+.save-btn:hover{background:#4f92ff;}
+.api-status-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font-size:11px;color:var(--text2);line-height:1.6;}
+.api-status-ok{border-color:rgba(34,197,94,.3);color:var(--green);}
+.api-status-err{border-color:rgba(239,68,68,.3);color:var(--red);}
+.deploy-steps{display:flex;flex-direction:column;gap:8px;margin-top:8px;}
+.deploy-step{display:flex;gap:10px;align-items:flex-start;font-size:11px;color:var(--text2);line-height:1.5;}
+.step-num{width:20px;height:20px;background:var(--accent);color:#fff;border-radius:50%;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.code-block{background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:8px 10px;font-size:10px;color:var(--text2);margin-top:4px;word-break:break-all;}
+
+/* LOADER */
+.loader{display:flex;align-items:center;justify-content:center;gap:10px;padding:40px 20px;color:var(--text3);font-size:12px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;}
+
+.mt8{margin-top:8px;}
+.mt14{margin-top:14px;}
+</style>
+</head>
+<body>
+
+<!-- CRITICAL ALERT BAR -->
+<div class="crit-alert-bar" id="critBar">
+  <div class="crit-alert-txt" id="critBarTxt">⚠ CRITICAL vibration detected</div>
+  <div class="crit-alert-btns">
+    <button class="crit-btn crit-btn-email" onclick="sendCriticalEmail()">📧 Send Alert Email</button>
+    <button class="crit-btn crit-btn-dismiss" onclick="dismissCritBar()">Dismiss</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-brand">
+    <span class="hdr-icon">⚙</span>
+    <div>
+      <div class="hdr-name" id="siteNameHdr">Crusher Diagnostic</div>
+      <div class="hdr-sub">Verta Bioenergy · Dasmariñas Cavite · 4000 RPM</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="status-pill pill-idle" id="statusPill">AWAITING INPUT</div>
+    <button class="icon-btn" onclick="openSettings()" title="Settings">⚙</button>
+  </div>
+</header>
+
+<!-- SETTINGS -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+<aside class="settings-panel" id="settingsPanel">
+  <div class="settings-hdr">
+    <div class="settings-title">Settings</div>
+    <button class="icon-btn" onclick="closeSettings()">✕</button>
+  </div>
+  <div class="settings-body">
+
+    <div>
+      <div class="settings-group-title">API Status</div>
+      <div class="api-status-box" id="apiStatusBox">Checking…</div>
+      <div class="settings-note">The Claude API key is stored securely in Vercel environment variables — not in this browser. Team members don't need to configure it.</div>
+    </div>
+
+    <div>
+      <div class="settings-group-title">Critical Alert Email</div>
+      <div class="field">
+        <label>SEND ALERTS TO (comma-separated)</label>
+        <input type="text" id="alertEmailInput" placeholder="engineer@verta.com, manager@verta.com">
+      </div>
+      <div class="settings-note">When severity = Critical, a pre-filled email opens in your mail client. Separate multiple addresses with commas.</div>
+    </div>
+
+    <div>
+      <div class="settings-group-title">Machine Label</div>
+      <div class="field">
+        <label>DISPLAYED IN HEADER</label>
+        <input type="text" id="siteLabelInput" placeholder="Crusher 1 — Main Line">
+      </div>
+    </div>
+
+    <button class="save-btn" onclick="saveSettings()">Save</button>
+
+    <div>
+      <div class="settings-group-title">Add API Key (Admin — one time)</div>
+      <div class="deploy-steps">
+        <div class="deploy-step"><div class="step-num">1</div><span>Go to your Vercel project dashboard</span></div>
+        <div class="deploy-step"><div class="step-num">2</div><span>Settings → Environment Variables</span></div>
+        <div class="deploy-step"><div class="step-num">3</div><span>Add variable:</span></div>
+      </div>
+      <div class="code-block">Name: ANTHROPIC_API_KEY<br>Value: sk-ant-api03-…<br>Environments: ✓ Production ✓ Preview</div>
+      <div class="deploy-steps" style="margin-top:8px">
+        <div class="deploy-step"><div class="step-num">4</div><span>Click Save → Redeploy the project</span></div>
+        <div class="deploy-step"><div class="step-num">5</div><span>Done — all team members can now use the app with no further setup</span></div>
+      </div>
+    </div>
+
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="shell">
+<div class="main-grid">
+
+  <!-- LEFT: INPUT -->
+  <div style="display:flex;flex-direction:column;gap:14px">
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Vibration Readings</div>
+        <span style="font-size:10px;color:var(--text3)">mm/s RMS</span>
+      </div>
+      <div class="card-body">
+        <div class="iso-row">
+          <div class="iso-item"><div class="iso-dot" style="background:var(--green)"></div>OK ≤ 2.8</div>
+          <div class="iso-item"><div class="iso-dot" style="background:var(--amber)"></div>Alert 2.8–7.1</div>
+          <div class="iso-item"><div class="iso-dot" style="background:var(--red)"></div>High 7.1–11</div>
+          <div class="iso-item"><div class="iso-dot" style="background:var(--critical)"></div>Critical >11</div>
+        </div>
+
+        <div class="sec-label">Crusher — Pulley Side</div>
+        <div class="vib-grid vib-grid-4">
+          <div class="field"><label>Pulley Vert ✱</label><input type="number" step="0.1" min="0" id="pv" placeholder="—" oninput="colorInput(this)"></div>
+          <div class="field"><label>Pulley Hor ✱</label><input type="number" step="0.1" min="0" id="ph" placeholder="—" oninput="colorInput(this)"></div>
+          <div class="field"><label>Pulley Axial ✱</label><input type="number" step="0.1" min="0" id="pa" placeholder="—" oninput="colorInput(this)"></div>
+          <div class="field"><label>Pulley Base</label><input type="number" step="0.1" min="0" id="pb" placeholder="opt" oninput="colorInput(this)"></div>
+        </div>
+
+        <div class="sec-label mt8">Crusher — Fan / Blower Side</div>
+        <div class="vib-grid">
+          <div class="field"><label>Fan Vert ✱</label><input type="number" step="0.1" min="0" id="fv" placeholder="—" oninput="colorInput(this)"></div>
+          <div class="field"><label>Fan Hor ✱</label><input type="number" step="0.1" min="0" id="fh" placeholder="—" oninput="colorInput(this)"></div>
+        </div>
+
+        <div class="sec-label mt8">Motor</div>
+        <div class="vib-grid">
+          <div class="field"><label>Motor Hor</label><input type="number" step="0.1" min="0" id="mh" placeholder="opt" oninput="colorInput(this)"></div>
+          <div class="field"><label>Motor Vert</label><input type="number" step="0.1" min="0" id="mv" placeholder="opt" oninput="colorInput(this)"></div>
+        </div>
+
+        <hr class="divider">
+        <div class="meta-grid">
+          <div class="field"><label>Operator</label><input type="text" id="operator" placeholder="Name"></div>
+          <div class="field"><label>Run Label / Notes</label><input type="text" id="note" placeholder="e.g. After belt swap"></div>
+        </div>
+
+        <button class="analyse-btn" id="analyseBtn" onclick="runAnalysis()">
+          <span id="btnTxt">▶&nbsp; Analyse Now</span>
+        </button>
+        <div style="font-size:9px;color:var(--text3);margin-top:6px;text-align:center">✱ required fields</div>
+      </div>
+    </div>
+
+    <!-- BLADE WEIGHTS -->
+    <div class="card">
+      <div class="blade-toggle" onclick="toggleBlades()">
+        <div class="card-title">Blade Weights (optional)</div>
+        <span class="chevron" id="bladeChevron">▼</span>
+      </div>
+      <div class="blade-body" id="bladeBody">
+        <div class="sec-label">Q1 vs Q3 — 12 blades (B1 = blower, B12 = pulley)</div>
+        <table class="blade-table">
+          <thead><tr><th>B</th><th>Q1 (g)</th><th>Q3 (g)</th><th>Diff</th></tr></thead>
+          <tbody id="q1q3tbody"></tbody>
+        </table>
+        <div class="sec-label mt8">Q2 vs Q4 — 6 blades</div>
+        <table class="blade-table">
+          <thead><tr><th>B</th><th>Q2 (g)</th><th>Q4 (g)</th><th>Diff</th></tr></thead>
+          <tbody id="q2q4tbody"></tbody>
+        </table>
+        <div class="blade-stats">
+          <div class="bstat"><div class="bstat-val" id="bs-maxq1q3">—</div><div class="bstat-lbl">Max Q1Q3 Diff</div></div>
+          <div class="bstat"><div class="bstat-val" id="bs-maxq2q4">—</div><div class="bstat-lbl">Max Q2Q4 Diff</div></div>
+          <div class="bstat"><div class="bstat-val" id="bs-avgstd">—</div><div class="bstat-lbl">Avg Std</div></div>
+          <div class="bstat"><div class="bstat-val" id="bs-g13">—</div><div class="bstat-lbl">G13</div></div>
+          <div class="bstat"><div class="bstat-val" id="bs-g24">—</div><div class="bstat-lbl">G24</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div id="resultArea">
+    <div class="card">
+      <div class="card-hdr"><div class="card-title">Diagnostic Result</div></div>
+      <div class="result-empty">
+        <div class="result-empty-icon">📡</div>
+        <div class="result-empty-txt">Enter vibration readings and press Analyse</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- HISTORY -->
+<div class="history-section" id="historySection" style="display:none">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title">Session History</div>
+      <div style="display:flex;gap:8px">
+        <button class="ghost-btn" onclick="exportCSV()">↓ CSV</button>
+        <button class="ghost-btn" onclick="clearHistory()">Clear</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="trend-wrap"><canvas id="trendChart" role="img" aria-label="Vibration trend chart"></canvas></div>
+      <div class="hist-list" id="histList"></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script>
+/* ── SYSTEM PROMPT ─────────────────────────────────────────────────────────── */
+const SYSTEM_PROMPT = `You are an expert vibration analyst for the Verta Bioenergy hammer mill crusher at Dasmariñas, Cavite, Philippines. You have access to 36 historical runs of vibration and blade weight data from this exact machine, collected April–May 2026.
+
+MACHINE SPECIFICATIONS:
+- Type: Belt-driven hammer mill crusher
+- Crusher rotor speed: ~4000–4090 RPM
+- Motor speed: 1800 RPM
+- Drive: Multi-V-belt transmission
+- Rotor: 4 quadrants. Q1 & Q3 have 12 blades each (B1=blower side, B12=pulley side). Q2 & Q4 have 6 blades each.
+- Measurement points: Crusher pulley-side (vertical, horizontal, axial), fan/blower-side (vertical, horizontal), Motor (horizontal, vertical), Pulley base.
+
+VIBRATION BASELINES (mm/s RMS):
+- Best ever achieved (19 Apr, post-Rotadyn professional balancing): P-vert=5.7, F-vert=3.5, P-hor=6.8, P-ax=5.9, F-hor=5.2
+- ISO 10816 Group 2 thresholds (medium machines, rigid mount):
+  Green ≤2.8 — acceptable long-term
+  Amber 2.8–7.1 — acceptable newly commissioned
+  Red 7.1–11 — unacceptable long-term
+  Critical >11 — danger of immediate damage
+- Worst recorded (20 May, mechanical failure in progress): P-hor=41.5, F-hor=39.6
+
+KNOWN MACHINE DEFECTS (confirmed by Rotadyn Solutions Inc., Apr 2026):
+1. Pulley: clearance fit (loose) instead of required interference fit. Missing tapered-lock bushing. Relies only on axial end-bolt. At 4000 RPM this is the PRIMARY mechanical looseness source — causes shaft galling, keyway damage, unpredictable phase angles.
+2. Drive belts: worn, cracking, losing elasticity — induce belt-frequency vibrations and erratic load fluctuations.
+3. Foundation: insufficient static stiffness — susceptible to resonance and soft-foot.
+4. Q3 blade B12: historically prone to rotary disc rubbing contact.
+
+DIAGNOSTIC PATTERNS (from 36-run historical dataset, Apr–May 2026):
+Pattern A — Same blade config, vibration increasing over hours/days → mechanical deterioration (pulley migrating on shaft, bearing wear). NOT blade balance. KEY EVIDENCE: vibration escalated 18.7→41.5 mm/s in 12 hours with zero blade changes.
+Pattern B — All channels elevated uniformly → foundation resonance or severe global imbalance.
+Pattern C — Fan horizontal >> Pulley horizontal → blower-side blade heavy (Q1/Q3 B1–B6).
+Pattern D — Pulley horizontal >> Fan horizontal → pulley-side blade heavy (Q1/Q3 B7–B12).
+Pattern E — Pulley axial disproportionately high (>1.5× pulley horizontal) → shaft misalignment, bearing outer race damage, or axially migrating loose pulley.
+Pattern F — Motor horizontal elevated relative to crusher → belt tension or angular misalignment.
+Pattern G — Bolt tightening INCREASES vibration → resonance being excited, NOT looseness. Do NOT continue tightening.
+Pattern H — Low Q1Q3 diff (<2g) but high vibration → blade balance is NOT the cause. Confirmed: best-ever blade balance (1.4g max diff) coincided with worst-ever vibration (41.5 mm/s).
+Pattern I — G13 > 5 → blower-to-pulley weight gradient in Q1/Q3.
+Pattern J — Pulley base high relative to crusher → foundation soft foot or structural resonance.
+
+BLADE WEIGHT INTERPRETATION (when provided):
+- G13 = [avg(Q1 B7-12)−avg(Q1 B1-6)] + [avg(Q3 B7-12)−avg(Q3 B1-6)]. Target: |G13|<2.
+- G24 = [avg(Q2 B4-6)−avg(Q2 B1-3)] + [avg(Q4 B4-6)−avg(Q4 B1-3)]. Target: |G24|<2.
+- Max Q1Q3 diff target: <5g (currently ≤1.4g in latest config — already excellent).
+- Current blades avg 354g (Q1/Q3); best-performing config used 346g. Heavier blades correlate with vibration (r=0.25).
+- Q1/Q3 B5–B8 currently 5–9g heavier than rest of quadrant — axial weight gradient.
+- Q2/Q4 B3 currently 7–8g heavier than B1 — within-quadrant circumferential imbalance.
+- Blade rebalancing CANNOT fix patterns A, B, E, F, G, J — these require mechanical intervention.
+
+Respond ONLY with valid JSON, no preamble, no markdown. Schema:
+{
+  "severity": "Green|Amber|Red|Critical",
+  "severity_reason": "one concise sentence",
+  "primary_fault": "short specific description max 8 words",
+  "confidence": "High|Medium|Low",
+  "pattern_match": "pattern letter(s) and one-sentence explanation",
+  "contributing_factors": ["factor 1","factor 2","factor 3"],
+  "immediate_actions": ["action 1","action 2"],
+  "scheduled_actions": ["action 1","action 2","action 3"],
+  "stop_machine": true|false,
+  "stop_reason": "reason if true, else null",
+  "blade_assessment": "whether blade weights are contributing or not, based on readings and blade data if provided",
+  "dominant_axis": "most diagnostic measurement and why"
+}`;
+
+/* ── STATE ─────────────────────────────────────────────────────────────────── */
+let history = [];
+let lastResult = null;
+let lastReadings = null;
+let trendChart = null;
+
+/* ── INIT ──────────────────────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  loadSettings();
+  loadHistory();
+  buildBladeTables();
+  restoreForm();
+  checkApiStatus();
+});
+
+/* ── SETTINGS ──────────────────────────────────────────────────────────────── */
+function loadSettings() {
+  document.getElementById('alertEmailInput').value = localStorage.getItem('vb_alert_email') || '';
+  const label = localStorage.getItem('vb_site_label') || 'Crusher Diagnostic';
+  document.getElementById('siteLabelInput').value = label;
+  document.getElementById('siteNameHdr').textContent = label;
+}
+function saveSettings() {
+  localStorage.setItem('vb_alert_email', document.getElementById('alertEmailInput').value.trim());
+  const label = document.getElementById('siteLabelInput').value.trim() || 'Crusher Diagnostic';
+  localStorage.setItem('vb_site_label', label);
+  document.getElementById('siteNameHdr').textContent = label;
+  closeSettings();
+}
+function openSettings()  { document.getElementById('settingsOverlay').classList.add('show'); document.getElementById('settingsPanel').classList.add('show'); checkApiStatus(); }
+function closeSettings() { document.getElementById('settingsOverlay').classList.remove('show'); document.getElementById('settingsPanel').classList.remove('show'); }
+
+async function checkApiStatus() {
+  const box = document.getElementById('apiStatusBox');
+  box.textContent = 'Checking connection…';
+  box.className = 'api-status-box';
+  try {
+    const res = await fetch('/api/diagnose', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 5, system: 'ping', messages: [{ role: 'user', content: 'hi' }] })
+    });
+    const d = await res.json();
+    if (d.error && d.error.includes('ANTHROPIC_API_KEY')) {
+      box.textContent = '⚠ API key not set in Vercel environment variables. See setup steps below.';
+      box.className = 'api-status-box api-status-err';
+    } else {
+      box.textContent = '✓ Connected — Claude API is reachable and ready.';
+      box.className = 'api-status-box api-status-ok';
+    }
+  } catch (e) {
+    box.textContent = 'Running locally? API route only works on Vercel deployment.';
+    box.className = 'api-status-box';
+  }
+}
+
+/* ── BLADE TABLES ──────────────────────────────────────────────────────────── */
+function buildBladeTables() {
+  const tb12 = document.getElementById('q1q3tbody');
+  for (let i = 1; i <= 12; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="row-num">${i}</td>
+      <td><input class="blade-inp" type="number" step="0.1" id="q1b${i}" placeholder="—" oninput="computeBladeStats()"></td>
+      <td><input class="blade-inp" type="number" step="0.1" id="q3b${i}" placeholder="—" oninput="computeBladeStats()"></td>
+      <td class="diff-cell" id="diff13b${i}">—</td>`;
+    tb12.appendChild(tr);
+  }
+  const tb6 = document.getElementById('q2q4tbody');
+  for (let i = 1; i <= 6; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="row-num">${i}</td>
+      <td><input class="blade-inp" type="number" step="0.1" id="q2b${i}" placeholder="—" oninput="computeBladeStats()"></td>
+      <td><input class="blade-inp" type="number" step="0.1" id="q4b${i}" placeholder="—" oninput="computeBladeStats()"></td>
+      <td class="diff-cell" id="diff24b${i}">—</td>`;
+    tb6.appendChild(tr);
+  }
+}
+
+function getArr(pfx, n) { return Array.from({length:n},(_,i)=>{const v=parseFloat(document.getElementById(`${pfx}${i+1}`)?.value);return isNaN(v)?null:v;}); }
+function avg(a) { const v=a.filter(x=>x!==null); return v.length?v.reduce((s,x)=>s+x,0)/v.length:null; }
+function std(a) { const v=a.filter(x=>x!==null); if(v.length<2)return null; const m=avg(v); return Math.sqrt(v.map(x=>(x-m)**2).reduce((s,x)=>s+x,0)/(v.length-1)); }
+
+function computeBladeStats() {
+  const q1=getArr('q1b',12),q3=getArr('q3b',12),q2=getArr('q2b',6),q4=getArr('q4b',6);
+  let maxQ1Q3=null;
+  for(let i=1;i<=12;i++){
+    const a=q1[i-1],b=q3[i-1],c=document.getElementById(`diff13b${i}`);
+    if(a!==null&&b!==null){const d=a-b,abs=Math.abs(d);if(maxQ1Q3===null||abs>maxQ1Q3)maxQ1Q3=abs;c.textContent=(d>=0?'+':'')+d.toFixed(1)+'g';c.className='diff-cell '+(abs<2?'diff-good':abs<5?'diff-warn':'diff-bad');}else{c.textContent='—';c.className='diff-cell';}
+  }
+  let maxQ2Q4=null;
+  for(let i=1;i<=6;i++){
+    const a=q2[i-1],b=q4[i-1],c=document.getElementById(`diff24b${i}`);
+    if(a!==null&&b!==null){const d=a-b,abs=Math.abs(d);if(maxQ2Q4===null||abs>maxQ2Q4)maxQ2Q4=abs;c.textContent=(d>=0?'+':'')+d.toFixed(1)+'g';c.className='diff-cell '+(abs<2?'diff-good':abs<5?'diff-warn':'diff-bad');}else{c.textContent='—';c.className='diff-cell';}
+  }
+  const stds=[std(q1),std(q2),std(q3),std(q4)].filter(x=>x!==null);
+  const avgStd=stds.length?avg(stds):null;
+  const G13=(avg(q1.slice(0,6))!==null&&avg(q1.slice(6))!==null&&avg(q3.slice(0,6))!==null&&avg(q3.slice(6))!==null)?(avg(q1.slice(6))-avg(q1.slice(0,6)))+(avg(q3.slice(6))-avg(q3.slice(0,6))):null;
+  const G24=(avg(q2.slice(0,3))!==null&&avg(q2.slice(3))!==null&&avg(q4.slice(0,3))!==null&&avg(q4.slice(3))!==null)?(avg(q2.slice(3))-avg(q2.slice(0,3)))+(avg(q4.slice(3))-avg(q4.slice(0,3))):null;
+  function setStat(id,val,dec,thr){const el=document.getElementById(id);if(val===null){el.textContent='—';el.style.color='var(--text3)';return;}const s=(val>=0?'+':'')+val.toFixed(dec)+(id.includes('std')||id.includes('q')?'g':'');el.textContent=s;if(thr){const a=Math.abs(val);el.style.color=a<thr[0]?'var(--green)':a<thr[1]?'var(--amber)':'var(--red)';}}
+  setStat('bs-maxq1q3',maxQ1Q3,1,[2,5]);setStat('bs-maxq2q4',maxQ2Q4,1,[2,5]);setStat('bs-avgstd',avgStd,2,[3,5]);setStat('bs-g13',G13,2,[2,5]);setStat('bs-g24',G24,2,[2,5]);
+}
+
+function getBladeContext() {
+  const q1=getArr('q1b',12),q3=getArr('q3b',12),q2=getArr('q2b',6),q4=getArr('q4b',6);
+  if(!q1.some(x=>x!==null)&&!q3.some(x=>x!==null))return '';
+  const lines=[];
+  const fmt=(a,p)=>a.map((v,i)=>v!==null?`${p}B${i+1}=${v}g`:null).filter(Boolean).join(', ');
+  if(q1.some(x=>x!==null))lines.push('Q1: '+fmt(q1,''));
+  if(q2.some(x=>x!==null))lines.push('Q2: '+fmt(q2,''));
+  if(q3.some(x=>x!==null))lines.push('Q3: '+fmt(q3,''));
+  if(q4.some(x=>x!==null))lines.push('Q4: '+fmt(q4,''));
+  const stds=[std(q1),std(q2),std(q3),std(q4)].filter(x=>x!==null);
+  const avgStd=stds.length?avg(stds):null;
+  const diffs=Array.from({length:12},(_,i)=>{const a=q1[i],b=q3[i];return(a!==null&&b!==null)?Math.abs(a-b):null;}).filter(x=>x!==null);
+  const G13=(avg(q1.slice(0,6))!==null&&avg(q1.slice(6))!==null&&avg(q3.slice(0,6))!==null&&avg(q3.slice(6))!==null)?(avg(q1.slice(6))-avg(q1.slice(0,6)))+(avg(q3.slice(6))-avg(q3.slice(0,6))):null;
+  const G24=(avg(q2.slice(0,3))!==null&&avg(q2.slice(3))!==null&&avg(q4.slice(0,3))!==null&&avg(q4.slice(3))!==null)?(avg(q2.slice(3))-avg(q2.slice(0,3)))+(avg(q4.slice(3))-avg(q4.slice(0,3))):null;
+  lines.push('');
+  if(diffs.length)lines.push(`Max |Q1-Q3 diff|: ${Math.max(...diffs).toFixed(1)}g`);
+  if(avgStd!==null)lines.push(`Avg within-Q std: ${avgStd.toFixed(2)}g`);
+  if(G13!==null)lines.push(`G13: ${G13.toFixed(2)}`);
+  if(G24!==null)lines.push(`G24: ${G24.toFixed(2)}`);
+  return '\n\nBLADE WEIGHT DATA:\n'+lines.join('\n');
+}
+
+function toggleBlades() {
+  document.getElementById('bladeBody').classList.toggle('open');
+  document.getElementById('bladeChevron').classList.toggle('open');
+}
+
+/* ── VIB INPUTS ────────────────────────────────────────────────────────────── */
+function getNum(id){const v=parseFloat(document.getElementById(id).value);return isNaN(v)?null:v;}
+function colorInput(el){const v=parseFloat(el.value);el.classList.remove('val-green','val-amber','val-red','val-crit');if(isNaN(v)||v<=0)return;if(v<=2.8)el.classList.add('val-green');else if(v<=7.1)el.classList.add('val-amber');else if(v<=11)el.classList.add('val-red');else el.classList.add('val-crit');}
+function buildReadings(){const m={'Pulley Vertical':getNum('pv'),'Pulley Horizontal':getNum('ph'),'Pulley Axial':getNum('pa'),'Pulley Base':getNum('pb'),'Fan Vertical':getNum('fv'),'Fan Horizontal':getNum('fh'),'Motor Horizontal':getNum('mh'),'Motor Vertical':getNum('mv')};const o={};for(const[k,v]of Object.entries(m))if(v!==null)o[k]=v;return o;}
+function saveForm(){const ids=['pv','ph','pa','pb','fv','fh','mh','mv','note','operator'];const d={};ids.forEach(id=>d[id]=document.getElementById(id).value);try{localStorage.setItem('vb_form',JSON.stringify(d));}catch(e){}}
+function restoreForm(){try{const d=JSON.parse(localStorage.getItem('vb_form')||'{}');Object.entries(d).forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val;});['pv','ph','pa','pb','fv','fh','mh','mv'].forEach(id=>{const el=document.getElementById(id);if(el&&el.value)colorInput(el);});}catch(e){}}
+
+/* ── ANALYSIS ──────────────────────────────────────────────────────────────── */
+async function runAnalysis() {
+  const readings = buildReadings();
+  const required = ['Pulley Vertical','Pulley Horizontal','Fan Vertical','Fan Horizontal'];
+  const missing = required.filter(k => readings[k] === undefined);
+  if (missing.length) { alert(`Please enter at least: ${missing.join(', ')}`); return; }
+
+  saveForm();
+  const btn = document.getElementById('analyseBtn');
+  btn.disabled = true;
+  document.getElementById('btnTxt').innerHTML = '<div class="spinner"></div>&nbsp;Analysing…';
+  showLoader();
+
+  const recentCtx = history.slice(-3).map(h=>`  [${h.ts}] ${h.fault} — P-hor=${h.ph??'?'} F-hor=${h.fh??'?'} sev=${h.severity}`).join('\n');
+  const op = document.getElementById('operator').value.trim();
+  const note = document.getElementById('note').value.trim();
+  const readingLines = Object.entries(readings).map(([k,v])=>`  ${k}: ${v} mm/s`).join('\n');
+  const prompt = `CURRENT VIBRATION READINGS:\n${readingLines}${op?'\nOperator: '+op:''}${note?'\nSession notes: '+note:''}${getBladeContext()}${recentCtx?'\n\nRECENT HISTORY (last 3):\n'+recentCtx:''}`;
+
+  try {
+    const res = await fetch('/api/diagnose', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: SYSTEM_PROMPT, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    const raw = data.content.find(b=>b.type==='text')?.text || '';
+    const result = JSON.parse(raw.replace(/```json|```/g,'').trim());
+
+    lastResult = result; lastReadings = readings;
+    const entry = {
+      ts: new Date().toLocaleString('en-PH',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+      severity: result.severity, fault: result.primary_fault,
+      ph: readings['Pulley Horizontal']??null, fh: readings['Fan Horizontal']??null, pa: readings['Pulley Axial']??null,
+      operator: op, note, readings, result
+    };
+    history.push(entry);
+    saveHistory(); renderHistory(); renderTrend();
+    showResult(result, readings);
+    setStatus(result.severity);
+    if (result.severity === 'Critical') showCritBar(result);
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('btnTxt').innerHTML = '▶&nbsp; Analyse Now';
+  }
+}
+
+/* ── RESULT RENDERING ──────────────────────────────────────────────────────── */
+function sevCls(s){return{Green:'green',Amber:'amber',Red:'red',Critical:'critical'}[s]||'amber';}
+function rvCls(v){return v<=2.8?'rv-green':v<=7.1?'rv-amber':v<=11?'rv-red':'rv-crit';}
+function showLoader(){document.getElementById('resultArea').innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title">Diagnostic Result</div></div><div class="loader"><div class="spinner"></div>AI analysing vibration signature…</div></div>`;}
+function showError(msg){document.getElementById('resultArea').innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title">Error</div></div><div class="result-empty"><div class="result-empty-icon">⚠</div><div class="result-empty-txt" style="color:var(--red)">${msg}</div></div></div>`;}
+
+function showResult(r, readings) {
+  const sc = sevCls(r.severity);
+  const stopHtml = r.stop_machine ? `<div class="stop-banner"><div class="stop-icon">🛑</div><div class="stop-txt"><b>STOP MACHINE RECOMMENDED</b><span>${r.stop_reason||''}</span></div></div>` : '';
+  const readingsHtml = Object.entries(readings).map(([k,v])=>`<div class="reading-row"><span class="reading-key">${k}</span><span class="reading-val ${rvCls(v)}">${v.toFixed(1)}</span></div>`).join('');
+  const factClrs = ['var(--red)','var(--amber)','var(--accent)'];
+  const factorsHtml = (r.contributing_factors||[]).map((f,i)=>`<div class="factor"><div class="fdot" style="background:${factClrs[i]||'var(--text3)'}"></div><span>${f}</span></div>`).join('');
+  const immHtml = (r.immediate_actions||[]).map((a,i)=>`<div class="action imm"><span class="action-n">${i+1}</span><span>${a}</span></div>`).join('');
+  const schHtml = (r.scheduled_actions||[]).map((a,i)=>`<div class="action sch"><span class="action-n">${i+1}</span><span>${a}</span></div>`).join('');
+  const ts = new Date().toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'});
+  document.getElementById('resultArea').innerHTML = `
+  <div class="card">
+    <div class="sev-banner ${sc}">
+      <div><div class="sev-label ${sc}">${r.severity.toUpperCase()}</div><div class="sev-fault">${r.primary_fault}</div><div class="sev-reason">${r.severity_reason}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="conf-badge">${r.confidence} confidence</div><div style="font-size:9px;color:var(--text3)">${ts}</div></div>
+    </div>
+    ${stopHtml}
+    <div class="result-body">
+      <div><div class="sec-hdr">Readings</div><div class="readings-grid">${readingsHtml}</div></div>
+      ${r.pattern_match?`<div class="pattern-box"><div class="plbl">Pattern match</div><div class="pval">${r.pattern_match}</div></div>`:''}
+      <div><div class="sec-hdr">Contributing Factors</div><div class="factors-list">${factorsHtml}</div></div>
+      ${r.dominant_axis?`<div class="dom-axis"><b>Key diagnostic reading:</b> ${r.dominant_axis}</div>`:''}
+      <div><div class="sec-hdr imm">⚡ Immediate Actions</div><div class="actions-list">${immHtml||'<div style="font-size:11px;color:var(--text3);padding:6px 0">None required</div>'}</div></div>
+      <div><div class="sec-hdr sch">🔧 Scheduled Actions</div><div class="actions-list">${schHtml||'<div style="font-size:11px;color:var(--text3);padding:6px 0">None</div>'}</div></div>
+      ${r.blade_assessment?`<div class="blade-assess"><div class="blade-assess-lbl">Blade Assessment</div><div class="blade-assess-txt">${r.blade_assessment}</div></div>`:''}
+    </div>
+  </div>`;
+}
+
+function setStatus(sev){const p=document.getElementById('statusPill');p.className='status-pill';const m={Green:['pill-green','NORMAL'],Amber:['pill-amber','CAUTION'],Red:['pill-red','ALERT'],Critical:['pill-critical','CRITICAL']};const[c,l]=m[sev]||['pill-idle','AWAITING'];p.classList.add(c);p.textContent=l;}
+
+/* ── CRITICAL ALERT ────────────────────────────────────────────────────────── */
+function showCritBar(result){const b=document.getElementById('critBar');document.getElementById('critBarTxt').innerHTML=`🛑 CRITICAL: <b>${result.primary_fault}</b> — ${result.stop_machine?'Stop machine immediately':'Urgent attention required'}`;b.classList.add('show');}
+function dismissCritBar(){document.getElementById('critBar').classList.remove('show');}
+function sendCriticalEmail(){
+  const email=localStorage.getItem('vb_alert_email')||'';
+  if(!email){alert('Set alert email in Settings first.');return;}
+  if(!lastResult||!lastReadings){alert('No analysis to send.');return;}
+  const ts=new Date().toLocaleString('en-PH',{dateStyle:'full',timeStyle:'medium'});
+  const site=localStorage.getItem('vb_site_label')||'Crusher';
+  const sub=encodeURIComponent(`[CRITICAL] ${site} Vibration Alert — ${ts}`);
+  const body=encodeURIComponent(`CRITICAL VIBRATION ALERT\n${'='.repeat(40)}\nMachine: ${site}\nTime: ${ts}\n\nPRIMARY FAULT: ${lastResult.primary_fault}\nCONFIDENCE: ${lastResult.confidence}\nSTOP MACHINE: ${lastResult.stop_machine?'YES — '+lastResult.stop_reason:'No'}\n\nVIBRATION READINGS:\n${Object.entries(lastReadings).map(([k,v])=>`  ${k}: ${v} mm/s`).join('\n')}\n\nIMMEDIATE ACTIONS:\n${(lastResult.immediate_actions||[]).map((a,i)=>`  ${i+1}. ${a}`).join('\n')}\n\nCONTRIBUTING FACTORS:\n${(lastResult.contributing_factors||[]).map((f,i)=>`  ${i+1}. ${f}`).join('\n')}\n\nPATTERN: ${lastResult.pattern_match||'—'}\n\n— Sent from ${site} Diagnostic System`);
+  window.location.href=`mailto:${email}?subject=${sub}&body=${body}`;
+}
+
+/* ── HISTORY ───────────────────────────────────────────────────────────────── */
+function saveHistory(){try{localStorage.setItem('vb_history',JSON.stringify(history.slice(-50)));}catch(e){}}
+function loadHistory(){try{history=JSON.parse(localStorage.getItem('vb_history')||'[]');}catch(e){history=[];}renderHistory();renderTrend();}
+const pillStyle={Green:'background:rgba(34,197,94,.15);color:var(--green)',Amber:'background:rgba(245,158,11,.15);color:var(--amber)',Red:'background:rgba(239,68,68,.15);color:var(--red)',Critical:'background:rgba(168,85,247,.2);color:var(--critical)'};
+
+function renderHistory(){
+  const sec=document.getElementById('historySection');
+  if(!history.length){sec.style.display='none';return;}
+  sec.style.display='block';
+  document.getElementById('histList').innerHTML=[...history].reverse().map((h,idx)=>`
+    <div class="hist-item" onclick="loadHistEntry(${history.length-1-idx})">
+      <div class="hist-ts">${h.ts}</div>
+      <div><div class="hist-fault">${h.fault}</div>${(h.note||h.operator)?`<div class="hist-note">${[h.operator,h.note].filter(Boolean).join(' · ')}</div>`:''}</div>
+      <div class="hist-vals">P-hor: ${h.ph??'—'} | F-hor: ${h.fh??'—'}</div>
+      <div class="hist-pill" style="${pillStyle[h.severity]||''}">${h.severity}</div>
+    </div>`).join('');
+}
+
+function loadHistEntry(idx){
+  const h=history[idx];if(!h)return;
+  const m={'Pulley Vertical':'pv','Pulley Horizontal':'ph','Pulley Axial':'pa','Pulley Base':'pb','Fan Vertical':'fv','Fan Horizontal':'fh','Motor Horizontal':'mh','Motor Vertical':'mv'};
+  Object.entries(m).forEach(([k,id])=>{document.getElementById(id).value=h.readings[k]!==undefined?h.readings[k]:'';});
+  ['pv','ph','pa','pb','fv','fh','mh','mv'].forEach(id=>{const el=document.getElementById(id);if(el&&el.value)colorInput(el);});
+  document.getElementById('note').value=h.note||'';document.getElementById('operator').value=h.operator||'';
+  showResult(h.result,h.readings);setStatus(h.severity);lastResult=h.result;lastReadings=h.readings;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function clearHistory(){if(!confirm('Clear all session history?'))return;history=[];localStorage.removeItem('vb_history');renderHistory();if(trendChart){trendChart.destroy();trendChart=null;}document.getElementById('statusPill').className='status-pill pill-idle';document.getElementById('statusPill').textContent='AWAITING INPUT';}
+
+function exportCSV(){
+  if(!history.length)return;
+  const hdrs=['Timestamp','Operator','Note','Severity','Fault','Confidence','P-Vert','P-Hor','P-Ax','P-Base','F-Vert','F-Hor','M-Hor','M-Vert','StopMachine'];
+  const rows=history.map(h=>[`"${h.ts}"`,`"${h.operator||''}"`,`"${h.note||''}"`,h.severity,`"${h.fault}"`,h.result.confidence,h.readings['Pulley Vertical']??'',h.readings['Pulley Horizontal']??'',h.readings['Pulley Axial']??'',h.readings['Pulley Base']??'',h.readings['Fan Vertical']??'',h.readings['Fan Horizontal']??'',h.readings['Motor Horizontal']??'',h.readings['Motor Vertical']??'',h.result.stop_machine?'YES':'NO'].join(','));
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent([hdrs.join(','),...rows].join('\n'));a.download='verta_vibration_log.csv';a.click();
+}
+
+function renderTrend(){
+  const ctx=document.getElementById('trendChart');if(!ctx||!history.length)return;
+  const last12=history.slice(-12);
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart(ctx,{type:'line',data:{labels:last12.map(h=>h.ts.split(',')[0]||h.ts.slice(0,8)),datasets:[{label:'P-Hor',data:last12.map(h=>h.ph),borderColor:'#3b82f6',borderWidth:1.5,pointRadius:3,tension:0.3,fill:false},{label:'F-Hor',data:last12.map(h=>h.fh),borderColor:'#f59e0b',borderWidth:1.5,pointRadius:3,tension:0.3,fill:false},{label:'P-Ax',data:last12.map(h=>h.pa),borderColor:'#ef4444',borderWidth:1,pointRadius:2,tension:0.3,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#555e78',font:{size:10},boxWidth:12,padding:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw} mm/s`}}},scales:{x:{ticks:{font:{size:9},color:'#555e78',maxRotation:45},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{font:{size:9},color:'#555e78'},grid:{color:'rgba(255,255,255,0.04)'},title:{display:true,text:'mm/s',color:'#555e78',font:{size:9}}}}}});
+}
+</script>
+</body>
+</html>
